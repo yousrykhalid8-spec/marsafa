@@ -1136,9 +1136,16 @@ function resize() {
 (function () {
 'use strict';
 
-/* قاعدة البيانات: عقدة واحدة بس تحت /marsafa في مشروع yousrychat.
-   كل حاجة بتتكتب جوه /marsafa ومفيش أي حاجة برّاها. */
-var CLOUD = 'https://yousrychat-default-rtdb.firebaseio.com/marsafa';
+/* ==================================================================
+   ▼▼▼  السطر الوحيد اللي بيتغيّر في الملفين  ▼▼▼
+   عنوان قاعدة بيانات الخريطة (مشروع Firebase بتاع الخريطة لوحده).
+   سيبه فاضي '' = الخريطة بتشتغل على الجهاز بس، ومفيش أي كتابة على أي سيرفر.
+   ================================================================== */
+var CLOUD = '';
+/* ▲▲▲  نهاية السطر الوحيد  ▲▲▲ */
+
+var CLOUD_BAD = false;
+if (CLOUD && !/^https?:\/\/[^\s"'<>]+$/i.test(CLOUD)) { CLOUD = ''; CLOUD_BAD = true; }
 var lastCloudError = null, lastLogKey = '', lastLogAt = 0;
 
 var K_DRAFT = 'marsafa.draft.v2';
@@ -1235,6 +1242,12 @@ var Store = {
   seed: seed,
   uid: uid,
   backend: function () { return CLOUD ? 'cloud' : 'device'; },
+  /* سطر واحد بالعربي بيتعرض في الصفحة بدل عاصفة أخطاء */
+  statusLine: function () {
+    if (CLOUD_BAD) return 'عنوان السيرفر مش مظبوط — كل حاجة بتتحفظ على الجهاز';
+    if (!CLOUD) return 'السيرفر لسه مش متوصل — كل حاجة بتتحفظ على الجهاز';
+    return '';
+  },
   cloudUrl: function (path) { return cloudUrl(path); },
   offline: function () { return !!lastCloudError; },
   lastCloudError: function () { return lastCloudError; },
@@ -1521,10 +1534,12 @@ function openRequest() {
           '<div class="row"><b>المكان</b><span>' + esc(req.n) + '</span></div>' +
           '<div class="row"><b>رقم الطلب</b><span class="num">' + esc(req.id.slice(-4)) + '</span></div>' +
         '</div>' +
-        '<p style="color:var(--muted);font-size:.87rem;margin:4px 0 0">هنراجع الطلب ونضيفه على الخريطة في أقرب وقت.</p>' +
+        '<p style="color:var(--muted);font-size:.87rem;margin:4px 0 0">' + (MSStore.backend() === 'cloud'
+          ? 'هنراجع الطلب ونضيفه على الخريطة في أقرب وقت.'
+          : 'الطلب اتسجل على الجهاز، والسيرفر لسه مش متوصل — مش هيوصل لصاحب الخريطة غير لما يتوصل.') + '</p>' +
         '<div class="acts"><button class="btn alt wide" data-x>تمام</button></div>';
       sheet.querySelectorAll('[data-x]').forEach(function (x) { x.onclick = closeSheet; });
-      toast('تم إرسال الطلب ✓', true);
+      toast(MSStore.backend() === 'cloud' ? 'تم إرسال الطلب ✓' : 'اتسجل على الجهاز ✓', true);
     }).catch(function (e) {
       MSStore.logError('فشل إرسال الطلب: ' + (e && e.message ? e.message : e), 'request');
       toast('الطلب مابعتش — السيرفر مش راد، جرّب تاني');
