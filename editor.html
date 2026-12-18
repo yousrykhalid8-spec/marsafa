@@ -169,6 +169,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   cursor:pointer;box-shadow:var(--shadow);font-family:inherit}
 .alarm.req{background:#fff;color:var(--brown);border:1px solid var(--danger)}
 .alarm.err{background:var(--danger);color:#fff}
+.alarm.info{background:var(--card);color:var(--brown);border:1px solid var(--line)}
 .reqcard{border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-top:9px;background:var(--bg)}
 .reqcard.done{opacity:.6}
 .rc-top{display:flex;align-items:center;gap:8px;justify-content:space-between}
@@ -1192,9 +1193,16 @@ function resize() {
 (function () {
 'use strict';
 
-/* قاعدة البيانات: عقدة واحدة بس تحت /marsafa في مشروع yousrychat.
-   كل حاجة بتتكتب جوه /marsafa ومفيش أي حاجة برّاها. */
-var CLOUD = 'https://yousrychat-default-rtdb.firebaseio.com/marsafa';
+/* ==================================================================
+   ▼▼▼  السطر الوحيد اللي بيتغيّر في الملفين  ▼▼▼
+   عنوان قاعدة بيانات الخريطة (مشروع Firebase بتاع الخريطة لوحده).
+   سيبه فاضي '' = الخريطة بتشتغل على الجهاز بس، ومفيش أي كتابة على أي سيرفر.
+   ================================================================== */
+var CLOUD = '';
+/* ▲▲▲  نهاية السطر الوحيد  ▲▲▲ */
+
+var CLOUD_BAD = false;
+if (CLOUD && !/^https?:\/\/[^\s"'<>]+$/i.test(CLOUD)) { CLOUD = ''; CLOUD_BAD = true; }
 var lastCloudError = null, lastLogKey = '', lastLogAt = 0;
 
 var K_DRAFT = 'marsafa.draft.v2';
@@ -1291,6 +1299,12 @@ var Store = {
   seed: seed,
   uid: uid,
   backend: function () { return CLOUD ? 'cloud' : 'device'; },
+  /* سطر واحد بالعربي بيتعرض في الصفحة بدل عاصفة أخطاء */
+  statusLine: function () {
+    if (CLOUD_BAD) return 'عنوان السيرفر مش مظبوط — كل حاجة بتتحفظ على الجهاز';
+    if (!CLOUD) return 'السيرفر لسه مش متوصل — كل حاجة بتتحفظ على الجهاز';
+    return '';
+  },
   cloudUrl: function (path) { return cloudUrl(path); },
   offline: function () { return !!lastCloudError; },
   lastCloudError: function () { return lastCloudError; },
@@ -1477,7 +1491,9 @@ function refreshBadges() {
   var unread = reqs.filter(function (r) { return !r.read && !r.added; }).length;
   var html = '';
   if (unread) html += '<button class="alarm req" id="alReq">' + ar(unread) + ' طلب جديد</button>';
-  if (MSStore.offline && MSStore.offline()) html += '<span class="alarm err" style="opacity:.92">السيرفر مش راد</span>';
+  var sl = MSStore.statusLine ? MSStore.statusLine() : '';
+  if (sl) html += '<span class="alarm info">' + sl + '</span>';
+  else if (MSStore.offline && MSStore.offline()) html += '<span class="alarm err" style="opacity:.92">السيرفر مش راد</span>';
   if (errs.length) html += '<button class="alarm err" id="alErr">خطأ ' + ar(errs.length) + '</button>';
   alerts.innerHTML = html;
   var a = $('#alReq'); if (a) a.onclick = openRequests;
@@ -1885,6 +1901,11 @@ function openErrors() {
 }
 
 /* ---------- النشر ---------- */
+function pubNote() {
+  return MSStore.backend() === 'cloud'
+    ? 'التعديلات على السيرفر، وصفحة العرض بتقراها على طول.'
+    : 'النسخة اتنشرت على الجهاز بس، لأن السيرفر لسه مش متوصل. صفحة العرض هنا هتقراها، لكن مش هتوصل لموبايل تاني.';
+}
 function openPublish() {
   var n = draft.places.length, feats = draft.places.filter(function (p) { return p.feat; }).length;
   sheet.innerHTML = '<div class="grab"></div>' +
@@ -1909,9 +1930,10 @@ function openPublish() {
         '<div class="shhead"><h2>تم النشر ✓</h2><button class="xbtn" data-x>✕</button></div>' +
         '<div class="rows"><div class="row"><b>الوقت</b><span>' + fmtTime(copy.at) + '</span></div>' +
         '<div class="row"><b>ظاهرين</b><span>' + ar(copy.places.length) + ' حاجة</span></div></div>' +
+        '<p style="color:var(--muted);font-size:.88rem;margin:6px 0 0">' + pubNote() + '</p>' +
         '<div class="acts"><a class="btn wide" href="index.html" target="_blank" rel="noopener">افتح صفحة العرض</a></div>';
       sheet.querySelector('[data-x]').onclick = closeSheet;
-      toast('اتنشر ✓', true);
+      toast(MSStore.backend() === 'cloud' ? 'اتنشر ✓' : 'اتنشر على الجهاز ✓', true);
     }).catch(function (e) {
       MSStore.logError('النشر فشل: ' + (e && e.message ? e.message : e), 'publish');
       toast('النشر مامشيش، جرّب تاني');
